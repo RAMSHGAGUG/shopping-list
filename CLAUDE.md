@@ -36,7 +36,14 @@ names, personal details, receipt images or any real list/receipt data.
   - `sl_receipt(p_code, p_trip, p_data)` – store a receipt (data URL)
   - `sl_catalog(p_code)` – the product catalog
   - `sl_lookup(p_code, p_barcodes)` – catalog rows by barcode
-  - Helpers in `shop`: `apply_op`, `apply_op_base`, `hh_of`.
+  - Helpers in `shop`: `apply_op`, `apply_op_base`, `hh_of`, `hh_guard`.
+- Guessing guard: `sl_sync`, `sl_catalog` and `sl_lookup` check the code
+  with `shop.hh_guard`, which logs wrong codes in `shop.login_fail`
+  (address from `x-forwarded-for`, code hash). An address with 20 different
+  wrong codes in the last hour gets `{"error":"code"}` for every code until
+  it cools down; repeating the same old code counts once. `sl_trip` and
+  `sl_receipt` still use `hh_of` (they need an unguessable trip id).
+  In plpgsql, never name a variable like a column (`ip`, `h`): it breaks.
 - Supabase security-advisor warnings about these SECURITY DEFINER functions
   are expected.
 - Access is by a **family code**. Only its SHA-256 is stored. The code

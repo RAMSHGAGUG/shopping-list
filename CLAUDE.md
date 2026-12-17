@@ -62,6 +62,11 @@ names, personal details, receipt images or any real list/receipt data.
   localStorage (`sl:<code>`), applied locally by `apply()` in `index.html`
   and on the server by `shop.apply_op` (handles `trip_save`, passes the rest
   to `shop.apply_op_base`).
+- Items belong to one of two lists: `lst` = `fix` (the fixed-products
+  shopping list) or `mid` (in-between purchases); `item_add` carries `lst`
+  (default `mid`) and `by` (the name the phone's user typed once, kept in
+  localStorage `sl-me`, shown under each item). Duplicates are checked per
+  list. `checkout` snapshots and `trip_reopen` restores `lst`.
 - Op types: `item_add/set/del`, `prod_add/set/del`, `cat_add/set/del`,
   `checkout`, `trip_save`, `trip_set`, `trip_reopen`.
 - **Any new or changed op must be changed in both `apply()` and the server
@@ -70,9 +75,14 @@ names, personal details, receipt images or any real list/receipt data.
 - `ops_log` records applied `oid`s, so replaying an op is safe.
 
 ## UI today
-- Two tabs: list (🛒) and purchases (🧾).
-- Two buttons above the list: fixed products, and event lists. Fixed products: "more options" there
-  holds browse-by-department, add all, categories, and clearing.
+- Three tabs: 📌 קבועה (`fix`), 🛒 בין לבין (`mid`), 🧾 קניות (`trips`); the
+  last tab is remembered (`sl-tab`).
+- קבועה: "📥 להביא את כל הקבועים" adds every fixed product not yet on the
+  list (with undo); "✏️ עריכת הקבועים" opens `prods` (define fixed products,
+  with prices; "more options": browse by department, categories, my name,
+  delete all). בין לבין: free list plus "🎉 רשימה לאירוע".
+- Both lists: check into the cart, "🧹 ניקוי הרשימה" (with undo), price
+  estimate, "סיום קנייה" closes only that list's checked items.
 - Search box shows 5 catalog results; typed text splits on commas.
 - Voice: browser SpeechRecognition, `he-IL`, continuous (listens until the
   mic is pressed again, max 90 s). The owner dictates product first, then

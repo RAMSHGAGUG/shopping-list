@@ -102,7 +102,9 @@ names, personal details, receipt images or any real list/receipt data.
   lines priced at both chains; tapping a chain shows its price next to each
   line (`priceRow()` picks the best catalog match, `cost()` turns the
   quantity into money: weighed produce ~250 g a unit, 1 kg a bag).
-- No product images: the price files have none.
+- No product images: the price files have none. Open Food Facts (open
+  licence) had a photo for only ~28% of sampled packaged products and none
+  for produce; list lines are generic names, so the owner chose no images.
 
 ## Event lists
 - "🎉 רשימה לאירוע" next to "📌 מוצרים קבועים": ready-made templates in

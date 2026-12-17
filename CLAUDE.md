@@ -71,8 +71,15 @@ names, personal details, receipt images or any real list/receipt data.
 - A button above the list opens the fixed products; "more options" there
   holds browse-by-department, add all, categories, and clearing.
 - Search box shows 5 catalog results; typed text splits on commas.
-- Voice: browser SpeechRecognition, `he-IL`; `parse()` splits speech into
-  products and quantities by known product names; added at once with undo.
+- Voice: browser SpeechRecognition, `he-IL`, continuous (listens until the
+  mic is pressed again, max 90 s). The owner dictates product first, then
+  quantity: "מלפפון חמישה גזר שקית אחת חלב שניים". `spoken()` treats a
+  quantity (`qtyAt()`: number, number word, unit + number, number + unit)
+  as closing the product before it; a quantity after "ו" ("ושלושה לימון")
+  or at the very start opens the next one. Words with no quantity between
+  them are split by known names (`names()`). `mine()` maps spoken words to
+  the fixed product ("שרי" -> "עגבניות שרי"). Typed text also takes a
+  quantity after the name ("מלפפון 5"). Added at once with undo.
   Tested only with simulated speech. May not work from the iPhone
   home-screen icon (falls back to the keyboard's dictation).
 

@@ -91,7 +91,10 @@ names, personal details, receipt images or any real list/receipt data.
   as closing the product before it; a quantity after "ו" ("ושלושה לימון")
   or at the very start opens the next one. Words with no quantity between
   them are split by known names (`names()`). `mine()` maps spoken words to
-  the fixed product ("שרי" -> "עגבניות שרי"). Typed text also takes a
+  the fixed product ("שרי" -> "עגבניות שרי"). Pack units are part of the
+  product: "3 שישיות של גולדסטאר" -> "גולדסטאר שישייה", qty 3 (`packs()`);
+  "שישייה" also matches "6" in catalog names (`ALT`). Filler words before a
+  product ("תוסיף", "גם", "של") are skipped; "קפה של עלית" stays one name. Typed text also takes a
   quantity after the name ("מלפפון 5"). Added at once with undo.
   Tested only with simulated speech. May not work from the iPhone
   home-screen icon (falls back to the keyboard's dictation).
@@ -110,7 +113,9 @@ names, personal details, receipt images or any real list/receipt data.
   Cached in the browser 3 days (`sl-cat2`).
 - The list shows "💰 כמה זה יעלה?" with a total per chain, compared only on
   lines priced at both chains; tapping a chain shows its price next to each
-  line (`priceRow()` picks the best catalog match, `cost()` turns the
+  line (`priceRow()` picks the best catalog match whose name holds the
+  product word as a whole word, preferring one priced at both chains when it
+  scores close; the item's department comes from the same match; `cost()` turns the
   quantity into money: weighed produce ~250 g a unit, 1 kg a bag).
 - No product images: the price files have none. Open Food Facts (open
   licence) had a photo for only ~28% of sampled packaged products and none

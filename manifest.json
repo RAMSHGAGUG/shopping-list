@@ -1,0 +1,10 @@
+{
+  "name": "רשימת הקניות שלנו",
+  "short_name": "קניות",
+  "lang": "he",
+  "dir": "rtl",
+  "display": "standalone",
+  "background_color": "#f3f6f4",
+  "theme_color": "#155f42",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

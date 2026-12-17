@@ -1,0 +1,97 @@
+# Shopping list – notes for Claude
+
+A shared household shopping list for a couple, replacing a WhatsApp group.
+Both use it on their phones; the partner must never need Claude.
+
+**This repository is PUBLIC.** Never commit a family code, email address,
+names, personal details, receipt images or any real list/receipt data.
+
+## Talking to the owner
+- The owner is not a developer and usually works from a phone.
+- Reply in simple, short Hebrew.
+- The owner wants the app SIMPLE: four tabs and many voice options were
+  confusing. Prefer removing to adding.
+
+## Deploy
+- Live: https://ramshgagug.github.io/shopping-list/ — GitHub Pages from
+  branch `main`, repository root. **Pushing to `main` deploys to the live
+  site at once.** Work on a branch; merge to `main` only with the owner's OK.
+- No build step. Files: `index.html` (the whole app: HTML, CSS, vanilla JS,
+  Hebrew RTL), `sw.js` (service worker: network first, cached copy when
+  offline; cache name `shopping-v1`), `manifest.json`, `icon.svg`.
+- iPhone home-screen icon is drawn as a PNG on a canvas at startup
+  (`apple-touch-icon`), because iOS ignores SVG icons.
+
+## Backend: Supabase
+- Project `shopping-list`, ref `gtsotzzypbznazefxjks`, region eu-central-1,
+  **free plan**.
+- Tables live in the private schema `shop`: `households`, `categories`,
+  `products` (the fixed list), `items` (the current list), `trips`,
+  `receipts`, `ops_log`, `catalog`.
+- RLS is on with **no policies**. Browsers reach data only through
+  SECURITY DEFINER functions in `public`:
+  - `sl_sync(p_code, p_ops, p_since)` – apply queued ops, return state
+    (or `{same:true}` if nothing changed since version `p_since`)
+  - `sl_trip(p_code, p_trip)` – one trip with items and receipt
+  - `sl_receipt(p_code, p_trip, p_data)` – store a receipt (data URL)
+  - `sl_catalog(p_code)` – the product catalog
+  - `sl_lookup(p_code, p_barcodes)` – catalog rows by barcode
+  - Helpers in `shop`: `apply_op`, `apply_op_base`, `hh_of`.
+- Supabase security-advisor warnings about these SECURITY DEFINER functions
+  are expected.
+- Access is by a **family code**. Only its SHA-256 is stored. The code
+  travels in the URL hash (`#code=...`) and in localStorage; it must never be
+  committed or written anywhere public.
+- The publishable key in `index.html` is meant to be public.
+
+## Sync model (keep client and server in step!)
+- Every change is an op `{t, id, ..., oid}` with a unique `oid`, queued in
+  localStorage (`sl:<code>`), applied locally by `apply()` in `index.html`
+  and on the server by `shop.apply_op` (handles `trip_save`, passes the rest
+  to `shop.apply_op_base`).
+- Op types: `item_add/set/del`, `prod_add/set/del`, `cat_add/set/del`,
+  `checkout`, `trip_save`, `trip_set`, `trip_reopen`.
+- **Any new or changed op must be changed in both `apply()` and the server
+  functions**, with the same behaviour.
+- Polling every 2 seconds while visible; also on focus and `online`.
+- `ops_log` records applied `oid`s, so replaying an op is safe.
+
+## UI today
+- Two tabs: list (🛒) and purchases (🧾).
+- A button above the list opens the fixed products; "more options" there
+  holds browse-by-department, add all, categories, and clearing.
+- Search box shows 5 catalog results; typed text splits on commas.
+- Voice: browser SpeechRecognition, `he-IL`; `parse()` splits speech into
+  products and quantities by known product names; added at once with undo.
+  Tested only with simulated speech. May not work from the iPhone
+  home-screen icon (falls back to the keyboard's dictation).
+
+## Catalog
+- 7,642 Rami Levy products with barcode and price (dated 2026-12-17) in
+  `shop.catalog`. Cached in the browser 30 days (`sl-cat`).
+- Prices are stored but **not shown** yet.
+
+## Receipt scan
+- Tesseract.js 6.0.1 from jsDelivr (pinned, with SRI), language `heb+eng`
+  (Hebrew alone garbles digits), runs in the browser.
+- `readReceipt()` extracts barcodes, names, prices, total and chain; then
+  barcodes go to `sl_lookup`, the rest to fuzzy `closest()`; list items are
+  linked to what was bought (trip items keep `as` = the generic list name).
+  The user reviews before saving.
+- Tested only on synthetic receipts, never on real ones.
+- PDF receipts are stored, not read.
+
+## Rules
+- Stay on free tiers. **Ask before anything that could cost money.**
+- No regex lookbehind (`(?<=` / `(?<!`): it breaks older iPhones.
+- **Never test on the family's real list.** Create a temporary household
+  with a random code, test, then delete it.
+- Confirm with the owner before deleting any user data.
+- Keep it simple; no frameworks, no build step.
+
+## Roadmap (owner's order)
+1. Get it working well first.
+2. Tune receipt scanning on real receipts.
+3. Suggestions learned from purchase history (trip items keep `as`).
+4. Show prices and estimated totals.
+5. Data from supermarket chains.

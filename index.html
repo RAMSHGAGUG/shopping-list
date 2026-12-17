@@ -415,7 +415,7 @@ function render(){
   const items=tab==='fix'||tab==='mid'?inList(L()):[],done=items.filter(x=>x.checked),searching=tab!=='trips'&&query.length>0;
   $('#bar').hidden=!items.length||!done.length||searching;$('#finish').textContent=`סיום קנייה (${done.length})`;
   const head=(t,n)=>el('h2',{},t,el('small',{},String(n)));
-  const who=x=>x.by?el('span',{cls:'by'},x.by):'';
+  const who=x=>{const r=priceRow(x.name),m=r&&norm(r.name)!==norm(x.name)?r.name:'';return m||x.by?el('span',{cls:'by'},[m,x.by&&'נוסף ע"י '+x.by].filter(Boolean).join(' · ')):''};
   if(searching)out.push(...results());
   else if(tab==='browse')out.push(...browseView());
   else if(tab==='fix'||tab==='mid'){
@@ -472,8 +472,11 @@ const close=()=>dlg.close();
 const fld=(label,input)=>el('label',{},label,input);
 function catSelect(v){const s=el('select',{},...st.cats.map(c=>el('option',{value:c.id},catName(c))),el('option',{value:''},catName(null)));s.value=st.cats.some(c=>c.id===v)?v:'';return s}
 function edit(kind,x){
-  const n=el('input',{value:x.name,maxLength:120,required:true}),exact=search(x.name).filter(r=>norm(r.name)!==norm(x.name)).slice(0,12);
-  const pickOne=el('select',{onchange(){n.value=pickOne.value||x.name}},el('option',{value:''},'לא משנה איזה'),...exact.map(r=>el('option',{value:r.name},r.name)));
+  const n=el('input',{value:x.name,maxLength:120,required:true}),best=priceRow(x.name);
+  let exact=search(x.name).filter(r=>norm(r.name)!==norm(x.name)).slice(0,12);if(best&&!exact.includes(best))exact.unshift(best);
+  /* the exact product the list line was matched to is chosen already; picking another one renames the line */
+  const pickOne=el('select',{onchange(){n.value=pickOne.value||x.name}},el('option',{value:''},'לא משנה איזה'),...exact.map(r=>el('option',{value:r.name},r.name+(r.p.rl!=null?` (${shekel(r.p[chosen()]??r.p.rl)})`:''))));
+  if(best&&norm(best.name)!==norm(x.name))pickOne.value=best.name;
   const q=el('input',{value:x.qty,maxLength:60}),c=catSelect(x.cat);
   const known=kind==='item'&&st.prods.some(p=>norm(p.name)===norm(x.name)),fix=el('input',{type:'checkbox'});
   open('עריכת מוצר',el('form',{onsubmit(e){e.preventDefault();if(!n.value.trim())return;const d={name:n.value.trim(),qty:q.value.trim(),cat:c.value||null};
@@ -652,7 +655,12 @@ function start(msg){
 }
 $('#login form').onsubmit=e=>{e.preventDefault();const c=clean($('#code').value);if(!c)return;localStorage.setItem('sl-code',c);start()};
 setInterval(()=>{if(!document.hidden)sync()},2000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+/* a new version reloads by itself when the app comes back to the screen (change VER on every release) */
+const VER='2026-12-17c';
+async function fresh(){try{const t=await(await fetch('./index.html?u='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const VER='([^']+)'/);
+  if(m&&m[1]!==VER&&!dlg.open&&!rec&&!queue.length&&!$('#an').value)location.reload()}catch(e){}}
+setInterval(()=>{if(!document.hidden)fresh()},300000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){sync();fresh()}});
 addEventListener('online',sync);addEventListener('hashchange',()=>start());
 /* iPhone home-screen icons must be PNG */
 {const c=el('canvas',{width:180,height:180}),x=c.getContext('2d');x.fillStyle='#155f42';x.fillRect(0,0,180,180);x.font='104px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('🛒',90,96);document.head.append(el('link',{rel:'apple-touch-icon',href:c.toDataURL()}))}

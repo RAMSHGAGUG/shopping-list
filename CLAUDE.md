@@ -16,6 +16,10 @@ names, personal details, receipt images or any real list/receipt data.
 - Live: https://ramshgagug.github.io/shopping-list/ — GitHub Pages from
   branch `main`, repository root. **Pushing to `main` deploys to the live
   site at once.** Work on a branch; merge to `main` only with the owner's OK.
+- **Bump `const VER` in `index.html` on every release**: open apps compare
+  it with the served page when they return to the screen (and every 5 min)
+  and reload themselves (not while a dialog, voice, unsent change or typed
+  text is open).
 - No build step. Files: `index.html` (the whole app: HTML, CSS, vanilla JS,
   Hebrew RTL), `sw.js` (service worker: network first, cached copy when
   offline; cache name `shopping-v1`), `manifest.json`, `icon.svg`.
@@ -115,7 +119,9 @@ names, personal details, receipt images or any real list/receipt data.
   lines priced at both chains; tapping a chain shows its price next to each
   line (`priceRow()` picks the best catalog match whose name holds the
   product word as a whole word, preferring one priced at both chains when it
-  scores close; the item's department comes from the same match; `cost()` turns the
+  scores close; the item's department comes from the same match; the
+  matched product is shown under the line and preselected as "סוג מדויק"
+  in the edit window; `cost()` turns the
   quantity into money: weighed produce ~250 g a unit, 1 kg a bag).
 - No product images: the price files have none. Open Food Facts (open
   licence) had a photo for only ~28% of sampled packaged products and none

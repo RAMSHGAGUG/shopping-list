@@ -75,6 +75,7 @@ dialog img{width:100%;border-radius:8px;margin-top:10px}
 .hint{color:var(--mut);font-size:15px;margin:8px 0}
 #toast{position:fixed;inset:auto 14px calc(130px + env(safe-area-inset-bottom));margin:auto;width:fit-content;max-width:92%;background:#17211c;color:#fff;border-radius:10px;padding:10px 16px;z-index:9;border:1px solid #fff3}
 #toast button{color:#8fe0b8;font-weight:700;min-height:32px;padding:0 10px}
+.cost{margin-top:18px}.cost .row button{min-height:48px;font-size:16px}
 #login{max-width:400px;margin:12vh auto;text-align:center;padding:20px}
 #login input{text-align:center;direction:ltr;margin:14px 0}
 #login button{width:100%;min-height:50px}
@@ -163,11 +164,11 @@ const fold=s=>s.toLowerCase().replace(/["'׳״`]/g,'').replace(/[^0-9a-zא-ת%]+
 const stem=w=>{const s=w.replace(/(יות|יה|ות|ימ|ה|ת|י)$/,'');return w.length>3&&s.length>2?s:w};
 const words=s=>fold(s).split(' ').filter(Boolean);
 async function loadCatalog(){
-  let d=null;try{d=JSON.parse(localStorage.getItem('sl-cat'))}catch(e){}
-  const use=d=>{cat={groups:d.groups.map(g=>({dept:g[0]||'שונות',name:g[1],st:words(g[1]).map(stem)})),rows:d.rows.map(r=>({name:r[0],g:r[1],w:words(r[0]),b:words(r[2]||'')}))};render()};
+  let d=null;try{localStorage.removeItem('sl-cat');d=JSON.parse(localStorage.getItem('sl-cat2'))}catch(e){}
+  const use=d=>{cat={groups:d.groups.map(g=>({dept:g[0]||'שונות',name:g[1],st:words(g[1]).map(stem)})),rows:d.rows.map(r=>({name:r[0],g:r[1],w:words(r[0]),b:words(r[2]||''),p:{rl:r[3]??null,sh:r[4]??null},kg:!!r[5]}))};picked.clear();render()};
   if(d&&d.rows)use(d);
-  if(d&&Date.now()-d.at<30*864e5)return;
-  try{const r=await rpc('sl_catalog',{});if(r.rows){use(r);try{localStorage.setItem('sl-cat',JSON.stringify({at:Date.now(),...r}))}catch(e){}}}catch(e){if(!cat)setTimeout(()=>code&&!cat&&loadCatalog(),15000)}
+  if(d&&Date.now()-d.at<3*864e5)return;
+  try{const r=await rpc('sl_catalog',{});if(r.rows){use(r);try{localStorage.setItem('sl-cat2',JSON.stringify({at:Date.now(),...r}))}catch(e){}}}catch(e){if(!cat)setTimeout(()=>code&&!cat&&loadCatalog(),15000)}
 }
 function search(q){
   const full=words(q),ts=full.map(stem);if(!cat||!ts.length)return[];
@@ -301,6 +302,63 @@ function browseView(){
   return[el('div',{cls:'row'},el('button',{cls:'sec',onclick:()=>go('list')},'→ חזרה לרשימה')),el('ul',{},...[...ds].sort((a,b)=>b[1]-a[1]).map(([d,n])=>nav(d,n,()=>browse={dept:d})))];
 }
 
+/* ---- prices: each catalog product carries its online-store price at each chain ---- */
+const CHAINS={rl:'רמי לוי',sh:'שופרסל'};
+let chain=localStorage.getItem('sl-chain')||'';const picked=new Map();
+const hasPrices=()=>!!cat&&cat.rows.some(r=>r.p.rl!=null||r.p.sh!=null);
+/* the catalog product a list line stands for: the best search match, preferring one priced at both chains */
+function priceRow(name){
+  const k=fold(name);if(picked.has(k))return picked.get(k);
+  /* a match priced at both chains wins only if it is the same kind of product (same first word): not "ביצי שוקולד" for "ביצים" */
+  const top=search(name).slice(0,8).filter(r=>r.p.rl!=null||r.p.sh!=null),kind=top[0]&&top[0].w[0];
+  const r=top.find(r=>r.p.rl!=null&&r.p.sh!=null&&r.w[0]===kind)||top[0]||null;
+  picked.set(k,r);return r}
+/* estimated cost of one list line; weighed produce counts about 250 g a unit, 1 kg a bag */
+function cost(c,x){
+  const r=priceRow(x.name);if(!r||r.p[c]==null)return null;
+  const q=String(x.qty||''),m=q.match(/\d+(\.\d+)?|½/),n=m?(m[0]==='½'?.5:+m[0]):1;
+  if(!r.kg)return n*r.p[c];
+  const kg=/ק"ג|קילו/.test(q)?n:/גרם/.test(q)?n/1000:/שקית|שקיות|מגש/.test(q)?n:n*.25;
+  return kg*r.p[c]}
+const shekel=n=>'₪'+(Math.round(n*10)/10).toLocaleString('he-IL');
+const chosen=()=>CHAINS[chain]?chain:'rl';
+function basket(list){
+  if(!hasPrices()||!list.length)return null;
+  /* compare only lines priced at both chains, so the totals are fair */
+  let both=0;const t={rl:0,sh:0};
+  for(const x of list){const a=cost('rl',x),b=cost('sh',x);if(a!=null&&b!=null){t.rl+=a;t.sh+=b;both++}}
+  if(!both)return null;
+  const low=t.rl<=t.sh?'rl':'sh',c=chosen();
+  return el('div',{cls:'cost'},el('h2',{},'💰 כמה זה יעלה? ',el('small',{},'הערכה')),
+    el('div',{cls:'row'},...Object.keys(CHAINS).map(k=>el('button',{cls:k===c?'pri':'sec','aria-pressed':String(k===c),onclick(){chain=k;localStorage.setItem('sl-chain',k);render()}},
+      `${CHAINS[k]} ${shekel(t[k])}`+(k===low?' ✓':'')))),
+    el('p',{cls:'hint'},`✓ = הכי זול. לפי מחירי האתר, על ${both} מתוך ${list.length} מוצרים שיש בשתי הרשתות. המחיר ליד מוצר הוא לפי הרשת שנבחרה.`))}
+const priceTag=x=>{if(!hasPrices())return'';const v=cost(chosen(),x);return v==null?'':' · '+shekel(v)};
+
+/* ---- ready-made lists for hosting: [name, amount per person, unit, minimum] ---- */
+const EVENTS=[
+ ['🌮 ערב טאקו',[['טורטיות',.34,'חבילה',1],['בשר טחון',.15,'ק"ג',.5],['עגבניות',.1,'ק"ג',.5],['בצל',.25,'',1],['אבוקדו',.5,'',2],['כוסברה',.25,'צרור',1],['לימון',.5,'',2],['שמנת חמוצה',.25,'',1],['גבינה צהובה מגוררת',.25,'חבילה',1],['חסה',.25,'',1],['סלסה',.25,'צנצנת',1],["נאצ'וס",.5,'שקית',1],['בירה',2,'בקבוקים',6],['פיצוחים',.5,'חבילה',1]]],
+ ['🔥 על האש',[['פרגיות',.25,'ק"ג',.5],['קבב',.15,'ק"ג',.5],['נקניקיות',.25,'חבילה',1],['פיתות',.2,'חבילה',1],['חומוס',.3,'',1],['טחינה',.25,'',1],['סלט כרוב',.25,'',1],['עגבניות',.1,'ק"ג',.5],['מלפפון',1,'',3],['פחמים',.15,'שקית',1],['בירה',2,'בקבוקים',6],['שתייה קלה',.4,'בקבוקים',2],['אבטיח',.13,'',1]]],
+ ['🍺 ערב בירה ופיצוחים',[['בירה',3,'בקבוקים',6],['פיצוחים',.5,'חבילה',1],['בוטנים',.3,'חבילה',1],["צ'יפס",.5,'שקית',1],['במבה',.3,'',1],['לימון',.25,'',1]]],
+ ['🕯️ ארוחת שישי',[['חלה',.25,'',1],['עוף',.35,'ק"ג',1],['אורז',.1,'ק"ג',1],['תפוח אדמה',.25,'ק"ג',1],['מלפפון',1,'',3],['עגבניות',.1,'ק"ג',.5],['חומוס',.3,'',1],['יין',.35,'בקבוקים',1],['שתייה קלה',.4,'בקבוקים',1],['עוגה',.15,'',1]]],
+ ['🥐 בראנץ׳',[['ביצים',.17,'תבנית',1],['לחמניות',.25,'חבילה',1],['גבינה לבנה',.25,'',1],['גבינה צהובה',.25,'חבילה',1],['חמאה',.15,'',1],['ריבה',.15,'',1],['עגבניות',.1,'ק"ג',.5],['מלפפון',1,'',3],['מיץ תפוזים',.3,'ליטר',1],['קפה',.1,'',1],['פירות',.2,'ק"ג',1]]],
+];
+function eventItems(e,n){return e[1].map(([name,per,unit,min])=>{
+  const kg=unit==='ק"ג'||unit==='ליטר',v=Math.max(min,kg?Math.ceil(n*per*2)/2:Math.ceil(n*per));
+  return{name,qty:unit?v+' '+unit:String(v),on:true}})}
+function party(){
+  const pick=el('select',{},...EVENTS.map((e,i)=>el('option',{value:i},e[0]))),n=el('input',{type:'number',inputMode:'numeric',min:1,max:60,value:4});
+  const box=el('div'),go=el('button',{cls:'pri'});let rows=[];
+  function draw(){const ppl=Math.min(60,Math.max(1,parseInt(n.value)||1));rows=eventItems(EVENTS[pick.value],ppl);paint()}
+  function paint(){const on=rows.filter(x=>x.on);go.textContent=`הוספה לרשימה (${on.length})`;
+    const c=hasPrices()&&chosen();let t=0;if(c)for(const x of on){const v=cost(c,x);if(v)t+=v}
+    box.replaceChildren(el('p',{cls:'hint'},'לחיצה על מוצר מורידה או מחזירה אותו.'+(c&&t?` בערך ${shekel(t)} ב${CHAINS[c]}.`:'')),
+      el('ul',{},...rows.map(x=>el('li',{cls:x.on?'on':''},el('button',{type:'button',cls:'m','aria-pressed':String(x.on),onclick(){x.on=!x.on;paint()}},el('span',{cls:'box'},x.on?'✓':''),el('span',{cls:'n'},x.name),el('span',{cls:'q'},x.qty+(c?priceTag(x):'')))))))}
+  pick.onchange=n.oninput=draw;
+  open('🎉 רשימה לאירוע',el('form',{onsubmit(e){e.preventDefault();const on=rows.filter(x=>x.on);if(!on.length)return;close();if(tab!=='list')go_('list');addAll(on.map(x=>({q:x.name,qty:x.qty})))}},
+    fld('איזה אירוע?',pick),fld('כמה אנשים?',n),box,el('div',{cls:'row'},go,el('button',{type:'button',cls:'sec',onclick:close},'ביטול'))));
+  draw()}
+
 /* voice: the phone's own speech recognition */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
 function typeInstead(why){$('#an').focus();toast(why+' אפשר ללחוץ על המיקרופון שבמקלדת ולהכתיב לשורת החיפוש.')}
@@ -341,13 +399,14 @@ function render(){
   else if(tab==='browse')out.push(...browseView());
   else if(tab==='list'){
     const li=x=>el('li',{cls:x.checked?'on done':''},
-      el('button',{cls:'m','data-k':x.id,'aria-pressed':String(x.checked),onclick(){act({t:'item_set',id:x.id,checked:!x.checked})}},el('span',{cls:'box'},x.checked?'✓':''),el('span',{cls:'n'},x.name),el('span',{cls:'q'},x.qty)),
+      el('button',{cls:'m','data-k':x.id,'aria-pressed':String(x.checked),onclick(){act({t:'item_set',id:x.id,checked:!x.checked})}},el('span',{cls:'box'},x.checked?'✓':''),el('span',{cls:'n'},x.name),el('span',{cls:'q'},x.qty+priceTag(x))),
       el('button',{cls:'e','aria-label':'עריכת '+x.name,onclick:()=>edit('item',x)},'⋯'));
     const open=st.items.filter(x=>!x.checked);
     if(!st.items.length)out.push(el('div',{cls:'empty'},el('p',{},'הרשימה ריקה. כתבו למעלה מה חסר, או לחצו על 🎤 ואמרו.')));
-    out.unshift(el('button',{cls:'sec more',style:'margin-top:4px',onclick:()=>go('prods')},'📌 בחירה מהמוצרים הקבועים'));
+    out.unshift(el('div',{cls:'row',style:'margin-top:4px'},el('button',{cls:'sec',onclick:()=>go('prods')},'📌 מוצרים קבועים'),el('button',{cls:'sec',onclick:party},'🎉 רשימה לאירוע')));
     for(const[c,a]of groups(open))out.push(head(catName(c),a.length),el('ul',{},...a.map(li)));
     if(done.length)out.push(head('בעגלה',done.length),el('ul',{},...done.map(li)));
+    {const b=basket(st.items);if(b)out.push(b)}
   }else if(tab==='prods'){
     const missing=st.prods.filter(p=>!onList(p.name));
     out.push(el('button',{cls:'sec more',style:'margin-top:4px',onclick:()=>go('list')},'→ חזרה לרשימה'),el('p',{cls:'hint'},'לחצו על מה שחסר בבית.'));
@@ -368,6 +427,7 @@ function render(){
   v.replaceChildren(...out);net();
   if(focus){const b=v.querySelector(`[data-k="${focus}"]`);if(b)b.focus({preventScroll:true})}
 }
+const go_=t=>go(t);
 function go(t){tab=t;query=[];browse={};shown=60;$('#an').value='';render();scrollTo(0,0)}
 
 const dlg=$('#dlg');

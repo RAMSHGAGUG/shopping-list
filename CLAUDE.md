@@ -36,6 +36,9 @@ names, personal details, receipt images or any real list/receipt data.
   - `sl_receipt(p_code, p_trip, p_data)` – store a receipt (data URL)
   - `sl_catalog(p_code)` – the product catalog
   - `sl_lookup(p_code, p_barcodes)` – catalog rows by barcode
+  - `sl_load_prices(p_key, p_chain, p_rows, p_first)` and
+    `sl_price_refresh(p_key)` – price loading, need a private loader key
+    (hash in `shop.loader_keys`; the key is never committed)
   - Helpers in `shop`: `apply_op`, `apply_op_base`, `hh_of`, `hh_guard`.
 - Guessing guard: `sl_sync`, `sl_catalog` and `sl_lookup` check the code
   with `shop.hh_guard`, which logs wrong codes in `shop.login_fail`
@@ -68,7 +71,7 @@ names, personal details, receipt images or any real list/receipt data.
 
 ## UI today
 - Two tabs: list (🛒) and purchases (🧾).
-- A button above the list opens the fixed products; "more options" there
+- Two buttons above the list: fixed products, and event lists. Fixed products: "more options" there
   holds browse-by-department, add all, categories, and clearing.
 - Search box shows 5 catalog results; typed text splits on commas.
 - Voice: browser SpeechRecognition, `he-IL`, continuous (listens until the
@@ -83,10 +86,29 @@ names, personal details, receipt images or any real list/receipt data.
   Tested only with simulated speech. May not work from the iPhone
   home-screen icon (falls back to the keyboard's dictation).
 
-## Catalog
-- 7,642 Rami Levy products with barcode and price (dated 2026-12-17) in
-  `shop.catalog`. Cached in the browser 30 days (`sl-cat`).
-- Prices are stored but **not shown** yet.
+## Catalog and prices
+- 7,642 Rami Levy products with barcode, dept and cat in `shop.catalog`.
+- Chain prices: `tools/load_prices.py` downloads the online-store full price
+  files (Shufersal store 413, Rami Levy store 039) into `shop.prices`, then
+  call `sl_price_refresh` to rebuild `shop.catalog_price` (per catalog name:
+  `rl`, `sh`, `kg`). Matching is by barcode; Shufersal produce, meat and
+  bread are matched by name (different codes). Victory's site
+  (laibcatalog.co.il) refused connections from the cloud: not loaded.
+  Prices are a snapshot from the day they were loaded; nothing refreshes
+  them automatically yet.
+- `sl_catalog` rows: `[name, group, brand, rl price, sh price, per_kg]`.
+  Cached in the browser 3 days (`sl-cat2`).
+- The list shows "💰 כמה זה יעלה?" with a total per chain, compared only on
+  lines priced at both chains; tapping a chain shows its price next to each
+  line (`priceRow()` picks the best catalog match, `cost()` turns the
+  quantity into money: weighed produce ~250 g a unit, 1 kg a bag).
+- No product images: the price files have none.
+
+## Event lists
+- "🎉 רשימה לאירוע" next to "📌 מוצרים קבועים": ready-made templates in
+  `EVENTS` (taco night, BBQ, beer evening, Friday dinner, brunch), each item
+  `[name, amount per person, unit, minimum]`, scaled by number of people.
+  Free, no AI (the owner chose templates over a paid AI service).
 
 ## Receipt scan
 - Tesseract.js 6.0.1 from jsDelivr (pinned, with SRI), language `heb+eng`
